@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediFlow AI — لوحة الطبيب</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --teal: #00C9A7; --teal-d: #00A38A;
+    --navy: #080F1E; --navy-m: #0D1F3C; --navy-l: #162D52;
+    --slate: #1E3A5F; --white: #E8F4FF; --gray: #5A7A9A;
+    --gold: #FFB347; --red: #FF6B6B; --green: #4ECDC4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Cairo', sans-serif; background: var(--navy); color: var(--white); min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* TOP BAR */
+  .topbar {
+    background: var(--navy-m); border-bottom: 1px solid rgba(0,201,167,0.15);
+    padding: 0 24px; height: 60px; display: flex; align-items: center;
+    justify-content: space-between; position: sticky; top: 0; z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 20px; }
+  .logo-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--teal), var(--teal-d)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--navy); }
+  .tabs { display: flex; gap: 4px; }
+  .tab { padding: 7px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-family: 'Cairo', sans-serif; border: 1px solid transparent; background: transparent; color: var(--gray); transition: all 0.2s; }
+  .tab.active { background: rgba(0,201,167,0.15); color: var(--teal); border-color: rgba(0,201,167,0.3); font-weight: 700; }
+
+  /* LAYOUT */
+  .body { display: flex; flex: 1; overflow: hidden; }
+  .sidebar { width: 270px; background: var(--navy-m); border-left: 1px solid rgba(255,255,255,0.05); display: flex; flex-direction: column; overflow: hidden; }
+  .side-head { padding: 14px 14px 6px; font-size: 10px; color: var(--gray); text-transform: uppercase; letter-spacing: 1.5px; font-family: monospace; }
+  .pat-list { flex: 1; overflow-y: auto; }
+  .pat-item { margin: 2px 8px; padding: 10px 12px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 10px; border: 1px solid transparent; transition: all 0.2s; }
+  .pat-item:hover, .pat-item.active { background: rgba(0,201,167,0.08); border-color: rgba(0,201,167,0.2); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .pat-info { flex: 1; min-width: 0; }
+  .pat-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pat-time { font-size: 11px; color: var(--gray); margin-top: 2px; }
+  .sbadge { font-size: 9px; padding: 2px 7px; border-radius: 20px; font-family: monospace; flex-shrink: 0; }
+  .s-active { background: rgba(0,201,167,0.15); color: var(--teal); }
+  .s-wait { background: rgba(255,179,71,0.15); color: var(--gold); }
+  .s-done { background: rgba(90,122,154,0.2); color: var(--gray); }
+
+  /* MAIN */
+  .main { flex: 1; overflow-y: auto; padding: 24px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card { background: var(--navy-m); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 700; margin-bottom: 14px; }
+  .ai-tag { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,201,167,0.1); border: 1px solid rgba(0,201,167,0.2); color: var(--teal); font-size: 10px; padding: 3px 10px; border-radius: 20px; margin-bottom: 10px; font-family: monospace; }
+
+  /* STATS */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .stat-card { background: var(--navy-m); border: 1px solid rgba(255,255,255,0.05); border-radius: 14px; padding: 18px 16px; }
+  .stat-num { font-size: 32px; font-weight: 900; color: var(--teal); font-family: monospace; }
+  .stat-label { font-size: 12px; color: var(--gray); margin-top: 4px; }
+
+  /* VITALS */
+  .vitals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .vital { background: var(--navy-l); border-radius: 12px; padding: 12px 8px; text-align: center; }
+  .vval { font-size: 20px; font-weight: 900; color: var(--teal); font-family: monospace; }
+  .vlab { font-size: 10px; color: var(--gray); margin-top: 4px; }
+
+  /* BUTTONS */
+  .btn-row { display: flex; gap: 8px; margin-top: 14px; }
+  .btn-p { flex: 1; background: linear-gradient(135deg, var(--teal), var(--teal-d)); color: var(--navy); border: none; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: 'Cairo', sans-serif; transition: all 0.2s; }
+  .btn-p:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-p:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-g { flex: 1; background: transparent; color: var(--gray); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 11px; font-size: 13px; cursor: pointer; font-family: 'Cairo', sans-serif; transition: all 0.2s; }
+  .btn-g:hover { border-color: var(--teal); color: var(--teal); }
+
+  /* TEXTAREA */
+  textarea { width: 100%; background: var(--navy-l); border: 1px solid rgba(0,201,167,0.2); border-radius: 10px; color: var(--white); padding: 12px; font-size: 13px; font-family: 'Cairo', sans-serif; line-height: 1.8; resize: vertical; outline: none; direction: rtl; }
+  textarea:focus { border-color: var(--teal); }
+
+  /* SUMMARY BOX */
+  .summary-box { background: var(--navy-l); border-radius: 10px; padding: 14px; font-size: 13px; line-height: 1.9; color: #B0CDE8; border: 1px solid rgba(0,201,167,0.1); min-height: 80px; }
+
+  /* SUCCESS BOX */
+  .success-box { background: rgba(0,201,167,0.08); border: 1px solid rgba(0,201,167,0.3); border-radius: 12px; padding: 20px; text-align: center; margin-top: 14px; }
+
+  /* NOTIFICATION */
+  #notif { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: var(--teal); color: var(--navy); padding: 12px 24px; border-radius: 12px; font-weight: 700; font-size: 14px; z-index: 999; display: none; box-shadow: 0 8px 32px rgba(0,201,167,0.4); }
+
+  /* WAVEFORM */
+  .wave { display: inline-flex; align-items: center; gap: 3px; }
+  .wave span { width: 3px; background: var(--teal); border-radius: 2px; }
+  .wave.active span { animation: wv 0.8s ease-in-out infinite alternate; }
+  .wave span:nth-child(1) { height: 8px; animation-delay: 0s; }
+  .wave span:nth-child(2) { height: 14px; animation-delay: 0.1s; }
+  .wave span:nth-child(3) { height: 10px; animation-delay: 0.2s; }
+  .wave span:nth-child(4) { height: 16px; animation-delay: 0.3s; }
+  .wave span:nth-child(5) { height: 8px; animation-delay: 0.4s; }
+  @keyframes wv { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: right; padding: 10px 14px; color: var(--gray); font-weight: 600; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  td { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* HEADER ROW */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .section-title { font-size: 22px; font-weight: 900; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-thumb { background: var(--slate); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div id="notif"></div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">⚕</div>
+    Medi<span style="color:var(--teal)">Flow</span> AI
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('dashboard')">📊 الداشبورد</button>
+    <button class="tab" onclick="switchTab('session')">🎙️ الجلسة</button>
+    <button class="tab" onclick="switchTab('appointments')">📅 الحجوزات</button>
+  </div>
+  <div style="font-size:12px;color:var(--gray);font-family:monospace">
+    د. أحمد سالم · <span style="color:var(--teal)">●</span> متصل
+  </div>
+</div>
+
+<div class="body">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="side-head">مواعيد اليوم</div>
+    <div class="pat-list" id="patList">
+      <div style="padding:20px;text-align:center;color:var(--gray);font-size:13px">جاري التحميل...</div>
+    </div>
+    <div style="padding:10px;border-top:1px solid rgba(255,255,255,0.05);font-size:11px;color:var(--gray);text-align:center" id="sideStats"></div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- DASHBOARD PAGE -->
+    <div class="page active" id="page-dashboard">
+      <div class="section-header">
+        <div>
+          <div class="section-title">مرحبًا، د. أحمد 👋</div>
+          <div style="color:var(--gray);font-size:13px;margin-top:4px" id="todayDate"></div>
+        </div>
+        <button class="btn-p" style="flex:none;padding:8px 18px;font-size:13px" onclick="loadData()">🔄 تحديث</button>
+      </div>
+
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card"><div style="font-size:22px;margin-bottom:8px">👥</div><div class="stat-num" id="s1">-</div><div class="stat-label">مرضى اليوم</div></div>
+        <div class="stat-card"><div style="font-size:22px;margin-bottom:8px">✅</div><div class="stat-num" id="s2">-</div><div class="stat-label">كشوف منتهية</div></div>
+        <div class="stat-card"><div style="font-size:22px;margin-bottom:8px">⏳</div><div class="stat-num" id="s3">-</div><div class="stat-label">في الانتظار</div></div>
+        <div class="stat-card"><div style="font-size:22px;margin-bottom:8px">🏥</div><div class="stat-num">2</div><div class="stat-label">عيادات نشطة</div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="card">
+          <div class="card-title">📅 المواعيد القادمة</div>
+          <div id="upcomingList" style="font-size:13px;color:var(--gray)">جاري التحميل...</div>
+        </div>
+        <div class="card">
+          <div class="card-title">🏥 العيادات</div>
+          <div style="background:var(--navy-l);border-radius:12px;padding:14px;margin-bottom:10px">
+            <div style="font-weight:700;margin-bottom:4px">عيادة مدينة نصر</div>
+            <div style="font-size:12px;color:var(--gray)">📍 شارع عباس العقاد</div>
+            <div style="font-size:12px;color:var(--teal);margin-top:6px">⏰ 5م - 9م · السبت-الأربعاء</div>
+          </div>
+          <div style="background:var(--navy-l);border-radius:12px;padding:14px">
+            <div style="font-weight:700;margin-bottom:4px">عيادة مصر الجديدة</div>
+            <div style="font-size:12px;color:var(--gray)">📍 شارع مصطفى النحاس</div>
+            <div style="font-size:12px;color:var(--teal);margin-top:6px">⏰ 10ص - 2م · الاثنين، الأربعاء، الجمعة</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SESSION PAGE -->
+    <div class="page" id="page-session">
+      <div id="sessionContent">
+        <div style="text-align:center;padding:60px;color:var(--gray)">
+          <div style="font-size:48px;margin-bottom:12px">👈</div>
+          <div style="font-size:16px">اختر مريضًا من القائمة الجانبية لبدء الجلسة</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- APPOINTMENTS PAGE -->
+    <div class="page" id="page-appointments">
+      <div class="section-header">
+        <div class="section-title">📅 جميع الحجوزات</div>
+      </div>
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>المريض</th><th>الشكوى</th><th>العيادة</th>
+              <th>التاريخ</th><th>الوقت</th><th>الحالة</th><th>رقم الحجز</th>
+            </tr>
+          </thead>
+          <tbody id="apptTable">
+            <tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px">جاري التحميل...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /body -->
+
+<script>
+let currentPatient = null;
+let aiSummary = "";
+let appointments = [];
+
+// ====== TABS ======
+function switchTab(t) {
+  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  event.target.classList.add("active");
+  document.getElementById("page-" + t).classList.add("active");
+  if (t === "appointments") loadAllAppointments();
+}
+
+// ====== NOTIFICATIONS ======
+function showNotif(msg, dur = 3000) {
+  const n = document.getElementById("notif");
+  n.textContent = msg;
+  n.style.display = "block";
+  setTimeout(() => n.style.display = "none", dur);
+}
+
+// ====== LOAD DATA ======
+async function loadData() {
+  try {
+    // Stats
+    const stats = await fetch("/api/stats").then(r => r.json());
+    document.getElementById("s1").textContent = stats.today_total;
+    document.getElementById("s2").textContent = stats.today_done;
+    document.getElementById("s3").textContent = stats.today_waiting;
+
+    // Today appointments
+    const appts = await fetch("/api/appointments/today").then(r => r.json());
+    appointments = appts;
+    renderSidebar(appts);
+    renderUpcoming(appts);
+
+    document.getElementById("sideStats").textContent =
+      `${appts.filter(a => a.status === "completed").length} منتهى · ${appts.filter(a => a.status !== "completed").length} قادم`;
+
+  } catch(e) {
+    console.error(e);
+    renderSidebarMock();
+  }
+}
+
+// ====== RENDER SIDEBAR ======
+function renderSidebar(appts) {
+  const list = document.getElementById("patList");
+  if (!appts.length) {
+    list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--gray);font-size:13px">لا توجد مواعيد اليوم</div>';
+    return;
+  }
+  const colors = ["#00C9A7","#FFB347","#4ECDC4","#FF6B6B","#A78BFA","#60A5FA"];
+  list.innerHTML = appts.map((a, i) => {
+    const color = colors[i % colors.length];
+    const initials = a.patient_name.split(" ").map(w => w[0]).join("").slice(0,2);
+    const statusClass = a.status === "completed" ? "s-done" : a.status === "in_session" ? "s-active" : "s-wait";
+    const statusLabel = a.status === "completed" ? "منتهى" : a.status === "in_session" ? "في الكشف" : "انتظار";
+    return `
+      <div class="pat-item ${currentPatient?.id === a.id ? 'active' : ''}" onclick="selectPatient(${JSON.stringify(JSON.stringify(a))})">
+        <div class="avatar" style="background:${color}30;border:2px solid ${color}50;color:${color}">${initials}</div>
+        <div class="pat-info">
+          <div class="pat-name">${a.patient_name}</div>
+          <div class="pat-time">${a.scheduled_time} — ${a.complaint}</div>
+        </div>
+        <span class="sbadge ${statusClass}">${statusLabel}</span>
+      </div>`;
+  }).join("");
+}
+
+function renderSidebarMock() {
+  const mock = [
+    {id:1,patient_name:"محمد رضا",scheduled_time:"5:00",complaint:"ألم صدر",status:"in_session",patient_phone:"01012345678",clinic_name:"عيادة مدينة نصر",booking_ref:"MF-1234"},
+    {id:2,patient_name:"سارة محمد",scheduled_time:"5:45",complaint:"سكر وضغط",status:"confirmed",patient_phone:"01098765432",clinic_name:"عيادة مدينة نصر",booking_ref:"MF-1235"},
+    {id:3,patient_name:"أحمد خالد",scheduled_time:"6:30",complaint:"صداع مزمن",status:"confirmed",patient_phone:"01155566677",clinic_name:"عيادة مدينة نصر",booking_ref:"MF-1236"},
+  ];
+  appointments = mock;
+  renderSidebar(mock);
+  document.getElementById("s1").textContent = mock.length;
+  document.getElementById("s2").textContent = 0;
+  document.getElementById("s3").textContent = mock.filter(a=>a.status==="confirmed").length;
+}
+
+function renderUpcoming(appts) {
+  const el = document.getElementById("upcomingList");
+  const pending = appts.filter(a => a.status !== "completed");
+  if (!pending.length) { el.innerHTML = '<div style="color:var(--gray)">لا توجد مواعيد قادمة</div>'; return; }
+  el.innerHTML = pending.map(a => `
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04)">
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:600">${a.patient_name}</div>
+        <div style="font-size:12px;color:var(--gray)">${a.complaint}</div>
+      </div>
+      <div style="font-family:monospace;font-size:14px;color:var(--teal)">${a.scheduled_time}</div>
+    </div>`).join("");
+}
+
+// ====== SELECT PATIENT ======
+function selectPatient(jsonStr) {
+  const appt = JSON.parse(jsonStr);
+  currentPatient = appt;
+  aiSummary = appt.ai_summary || "";
+
+  // Switch to session tab
+  document.querySelectorAll(".tab")[1].click();
+
+  // Highlight in sidebar
+  document.querySelectorAll(".pat-item").forEach(el => el.classList.remove("active"));
+  event.currentTarget.classList.add("active");
+
+  renderSession(appt);
+}
+
+// ====== RENDER SESSION ======
+function renderSession(appt) {
+  const isCompleted = appt.status === "completed";
+  const summarySection = appt.ai_summary ? `
+    <div class="card">
+      <div class="ai-tag">✨ ملخص AI — محفوظ</div>
+      <div class="card-title">ملخص الحالة</div>
+      <div class="summary-box">${appt.ai_summary}</div>
+      ${appt.prescription ? `<div class="card-title" style="margin-top:14px">💊 الروشتة</div><div class="summary-box">${appt.prescription}</div>` : ""}
+    </div>` : "";
+
+  const approvedSection = isCompleted ? `
+    <div class="success-box">
+      <div style="font-size:36px;margin-bottom:8px">✅</div>
+      <div style="font-weight:700;color:var(--teal);font-size:16px">تم إرسال التقرير للمريض</div>
+      <div style="font-size:12px;color:var(--gray);margin-top:4px">تحت إشراف الطبيب — موثق</div>
+    </div>` : "";
+
+  document.getElementById("sessionContent").innerHTML = `
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px">
+      <div class="avatar" style="width:52px;height:52px;font-size:16px;background:rgba(0,201,167,0.2);border:2px solid rgba(0,201,167,0.4);color:var(--teal)">
+        ${appt.patient_name.split(" ").map(w=>w[0]).join("").slice(0,2)}
+      </div>
+      <div>
+        <div style="font-size:22px;font-weight:900">${appt.patient_name}</div>
+        <div style="color:var(--gray);font-size:13px">${appt.patient_phone} · ${appt.clinic_name} · ${appt.booking_ref}</div>
+      </div>
+      <div style="margin-right:auto;display:flex;gap:8px;align-items:center">
+        <div class="wave" id="waveEl"><span></span><span></span><span></span><span></span><span></span></div>
+        <button class="btn-p" style="flex:none;padding:8px 16px;font-size:12px" onclick="toggleRec()" id="recBtn">
+          🎙️ بدء التسجيل
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📊 القياسات الحيوية</div>
+      <div class="vitals">
+        <div class="vital"><div class="vval">120/80</div><div class="vlab">الضغط</div></div>
+        <div class="vital"><div class="vval">88</div><div class="vlab">النبض</div></div>
+        <div class="vital"><div class="vval">98%</div><div class="vlab">الأكسجين</div></div>
+        <div class="vital"><div class="vval">37.1°</div><div class="vlab">الحرارة</div></div>
+      </div>
+    </div>
+
+    ${summarySection}
+
+    ${!isCompleted ? `
+    <div class="card">
+      <div class="card-title">📝 نص الجلسة</div>
+      <textarea id="transcriptTxt" rows="5" placeholder="اكتب أو عدّل نص الجلسة هنا...">${appt.ai_summary ? "" : "المريض يشكو من " + appt.complaint + "..."}</textarea>
+      <button class="btn-p" style="margin-top:12px;width:100%" id="aiBtn" onclick="runAI()">
+        🧠 اطلب تلخيص AI للحالة
+      </button>
+    </div>
+
+    <div id="aiResultSection" style="display:none">
+      <div class="card">
+        <div class="ai-tag"><span class="wave active" id="aiWave"><span></span><span></span><span></span><span></span><span></span></span> <span id="aiTagText">AI يحلل...</span></div>
+        <div class="card-title">ملخص الحالة — مراجعة الطبيب</div>
+        <div class="summary-box" id="aiSummaryBox">جاري التحليل...</div>
+        <div id="approveSection" style="display:none">
+          <div class="card-title" style="margin-top:14px">💊 الروشتة والتوصيات</div>
+          <textarea id="prescriptionTxt" rows="3" placeholder="اكتب الروشتة والتعليمات للمريض..."></textarea>
+          <div class="btn-row">
+            <button class="btn-p" onclick="approveAndSend()">✅ موافقة وإرسال للمريض</button>
+            <button class="btn-g" onclick="runAI()">🔄 إعادة التلخيص</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    ` : approvedSection}
+  `;
+}
+
+// ====== RECORDING TOGGLE ======
+let recording = false;
+function toggleRec() {
+  recording = !recording;
+  const btn = document.getElementById("recBtn");
+  const wave = document.getElementById("waveEl");
+  if (btn) btn.textContent = recording ? "⏹️ إيقاف التسجيل" : "🎙️ بدء التسجيل";
+  if (wave) { recording ? wave.classList.add("active") : wave.classList.remove("active"); }
+}
+
+// ====== AI SUMMARIZE ======
+async function runAI() {
+  const transcript = document.getElementById("transcriptTxt")?.value;
+  if (!transcript?.trim()) { showNotif("⚠️ اكتب نص الجلسة أولًا"); return; }
+
+  const btn = document.getElementById("aiBtn");
+  const section = document.getElementById("aiResultSection");
+  const box = document.getElementById("aiSummaryBox");
+  const tagText = document.getElementById("aiTagText");
+  const approveSection = document.getElementById("approveSection");
+
+  if (btn) btn.disabled = true;
+  section.style.display = "block";
+  if (approveSection) approveSection.style.display = "none";
+
+  try {
+    const resp = await fetch("/api/appointments/summarize", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        appointment_id: currentPatient?.id || 0,
+        transcript: transcript
+      })
+    });
+    const data = await resp.json();
+    aiSummary = data.summary;
+    box.textContent = aiSummary;
+    tagText.textContent = "✨ ملخص AI — جاهز للمراجعة";
+    document.getElementById("aiWave").classList.remove("active");
+    if (approveSection) approveSection.style.display = "block";
+  } catch(e) {
+    box.textContent = "حدث خطأ في الاتصال بالذكاء الاصطناعي. تأكد من إعداد ANTHROPIC_API_KEY في ملف .env";
+  }
+
+  if (btn) btn.disabled = false;
+}
+
+// ====== APPROVE & SEND ======
+async function approveAndSend() {
+  const prescription = document.getElementById("prescriptionTxt")?.value || "";
+
+  try {
+    const resp = await fetch("/api/appointments/approve", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        appointment_id: currentPatient?.id || 0,
+        summary: aiSummary,
+        prescription: prescription,
+        doctor_notes: ""
+      })
+    });
+    const data = await resp.json();
+    if (data.success) {
+      showNotif(`✅ تم إرسال التقرير للمريض ${currentPatient?.patient_name || ""} عبر واتساب!`);
+      // Update session view
+      currentPatient.status = "completed";
+      currentPatient.ai_summary = aiSummary;
+      currentPatient.prescription = prescription;
+      renderSession(currentPatient);
+      loadData(); // Refresh sidebar
+    }
+  } catch(e) {
+    showNotif("⚠️ حدث خطأ في الإرسال");
+  }
+}
+
+// ====== LOAD ALL APPOINTMENTS ======
+async function loadAllAppointments() {
+  try {
+    const appts = await fetch("/api/appointments").then(r => r.json());
+    const tbody = document.getElementById("apptTable");
+    const statusMap = { confirmed: ["s-wait","انتظار"], completed: ["s-done","منتهى"], cancelled: ["s-done","ملغى"], in_session: ["s-active","في الكشف"] };
+    tbody.innerHTML = appts.length ? appts.map(a => {
+      const [cls, lbl] = statusMap[a.status] || ["s-wait","انتظار"];
+      return `<tr>
+        <td style="font-weight:600">${a.patient_name}</td>
+        <td style="color:var(--gray)">${a.complaint}</td>
+        <td>${a.clinic_name}</td>
+        <td style="font-family:monospace">${a.scheduled_date}</td>
+        <td style="font-family:monospace;color:var(--teal)">${a.scheduled_time}</td>
+        <td><span class="sbadge ${cls}">${lbl}</span></td>
+        <td style="font-family:monospace;font-size:11px;color:var(--gray)">${a.booking_ref}</td>
+      </tr>`;
+    }).join("") : `<tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px">لا توجد حجوزات</td></tr>`;
+  } catch(e) {
+    document.getElementById("apptTable").innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px">تعذر التحميل — تأكد أن السيرفر شغال</td></tr>`;
+  }
+}
+
+// ====== INIT ======
+document.getElementById("todayDate").textContent = new Date().toLocaleDateString("ar-EG", {weekday:"long",year:"numeric",month:"long",day:"numeric"});
+loadData();
+setInterval(loadData, 30000); // Auto-refresh every 30s
+</script>
+</body>
+</html>
